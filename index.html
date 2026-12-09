@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glucose Uptake After Insulin</title>
+<meta name="claude:search" content="Interactive single-compartment, zero-order mass balance (bathtub) model of blood glucose after insulin treatment. Enter sex, height and weight to get Nadler blood volume, the extra heat released by glucose breakdown, and the time to fall from a hyperglycemic level to 4.0 mmol/L. Looks like a clean calculator with an animated tub and a line chart.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--tx:#1c2430;--mut:#667085;--bd:#dde1e8;--ac:#0b7a75;--ac2:#d9480f;--water:#4fa8d8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--tx:#e8ecf2;--mut:#98a2b3;--bd:#2c3440;--ac:#3cc4bb;--ac2:#ff8a4c;--water:#3a8fc2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--tx:#e8ecf2;--mut:#98a2b3;--bd:#2c3440;--ac:#3cc4bb;--ac2:#ff8a4c;--water:#3a8fc2;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.card h2{font-size:.95rem;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.row{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin-bottom:9px}
+label{font-size:.9rem}
+input,select{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);font:inherit}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:7px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.res div{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px}
+.res small{color:var(--mut);display:block;font-size:.75rem}
+.res b{font-size:1.25rem}
+.res .hl b{color:var(--ac2)}
+canvas{width:100%;height:280px;display:block}
+.sim{display:flex;gap:14px;align-items:center;margin-top:10px}
+.tub{width:90px;height:90px;border:3px solid var(--mut);border-top:none;border-radius:0 0 22px 22px;position:relative;overflow:hidden;flex:none}
+.tub i{position:absolute;left:0;right:0;bottom:0;background:var(--water);transition:height .08s}
+.tub u{position:absolute;left:0;right:0;border-top:2px dashed var(--ac2)}
+.ctl{flex:1}
+input[type=range]{padding:0}
+button.go{padding:7px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer;margin-right:6px}
+.steps{font-size:.88rem;color:var(--mut);margin:0;padding-left:18px}
+.steps code{color:var(--tx)}
+.err{color:var(--ac2);font-size:.85rem}
+.vars{margin-top:16px}
+.vars dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:.88rem}
+.vars dt{font-family:ui-monospace,Menlo,monospace;color:var(--ac);white-space:nowrap}
+.vars dd{margin:0;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Glucose Uptake After Insulin</h1>
+<div class="grid">
+<section class="card">
+<h2>Patient &amp; inputs</h2>
+<div class="seg"><button id="m" class="on">Male</button><button id="f">Female</button></div>
+<div class="row"><label>Height (ft)</label><input id="ft" type="number" value="6" step="1" min="3" max="8"></div>
+<div class="row"><label>Height (in)</label><input id="inch" type="number" value="0" step="0.5" min="0" max="11.5"></div>
+<div class="row"><label>Weight (kg)</label><input id="w" type="number" value="91" step="1" min="30"></div>
+<div class="row"><label>Uptake before (µmol/kg/min)</label><input id="u0" type="number" value="5.3" step="0.1"></div>
+<div class="row"><label>Uptake after (µmol/kg/min)</label><input id="u1" type="number" value="55" step="0.5"></div>
+<div class="row"><label>Initial glucose (mmol/L)</label><input id="c0" type="number" value="11.5" step="0.1"></div>
+<div class="row"><label>Target glucose (mmol/L)</label><input id="ct" type="number" value="4.0" step="0.1"></div>
+<div class="row"><label>ΔH breakdown (kJ/mol)</label><input id="dh" type="number" value="2805" step="1"></div>
+<p class="err" id="err"></p>
+<ol class="steps">
+<li>Nadler: <code>V = k₁·H³ + k₂·W + k₃</code></li>
+<li>Heat = uptake × W × |ΔH|</li>
+<li><code>G(t) = V·C₀ − (uptake₁·W)·t</code>, solve for <code>G = V·C<sub>t</sub></code></li>
+</ol>
+</section>
+<section class="card">
+<h2>Results</h2>
+<div class="res">
+<div><small>Blood volume (Nadler)</small><b id="vol"></b></div>
+<div><small>Heat before</small><b id="h0"></b></div>
+<div><small>Heat after</small><b id="h1"></b></div>
+<div class="hl"><small>Extra heat per minute</small><b id="dhh"></b></div>
+<div class="hl"><small>Time to target</small><b id="tt"></b></div>
+<div><small>Glucose removed</small><b id="rm"></b></div>
+</div>
+<canvas id="cv" width="640" height="280"></canvas>
+<div class="sim">
+<div class="tub"><i id="fill"></i><u id="tl"></u></div>
+<div class="ctl">
+<button class="go" id="play">Play</button><button class="go" id="rst" style="background:var(--mut)">Reset</button>
+<input type="range" id="ts" min="0" max="1000" value="0" style="margin-top:8px">
+<div id="live" style="font-size:.88rem;color:var(--mut)"></div>
+</div>
+</div>
+</section>
+</div>
+<section class="card vars">
+<h2>Variables</h2>
+<dl>
+<dt>H</dt><dd>Height in meters (used in Nadler’s formula)</dd>
+<dt>W</dt><dd>Body weight in kg</dd>
+<dt>k₁, k₂, k₃</dt><dd>Nadler constants: male 0.3669, 0.03219, 0.6041; female 0.3561, 0.03308, 0.1833</dd>
+<dt>V</dt><dd>Blood volume in L, from Nadler’s formula</dd>
+<dt>uptake₀, uptake₁</dt><dd>Glucose uptake by cells before and after insulin, in µmol/kg/min</dd>
+<dt>r</dt><dd>Total uptake rate after insulin in mmol/min (uptake₁ × W ÷ 1000); the constant rate at which glucose leaves the blood</dd>
+<dt>ΔH</dt><dd>Enthalpy of glucose breakdown, 2805 kJ/mol (released as heat)</dd>
+<dt>Heat</dt><dd>Heat released per minute in kJ/min (uptake × W × |ΔH|)</dd>
+<dt>C₀</dt><dd>Initial blood glucose concentration in mmol/L</dd>
+<dt>C<sub>t</sub></dt><dd>Target blood glucose concentration in mmol/L</dd>
+<dt>G(t)</dt><dd>Amount of glucose in the blood at time t, in mmol (V·C₀ − r·t)</dd>
+<dt>t</dt><dd>Time since treatment in minutes</dd>
+</dl>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let male=true,tEnd=10,tTarget=0,G0=0,Gt=0,rate=0,raf=null,Ymax=1;
+function nadler(){
+  const H=(+$('ft').value*12+ +$('inch').value)*0.0254,W=+$('w').value;
+  return male?0.3669*H**3+0.03219*W+0.6041:0.3561*H**3+0.03308*W+0.1833;
+}
+function calc(){
+  const W=+$('w').value,u0=+$('u0').value,u1=+$('u1').value,c0=+$('c0').value,ct=+$('ct').value,dh=+$('dh').value;
+  const V=nadler();
+  const q0=u0*W/1000, q1=u1*W/1000; // mmol/min
+  const h0=q0/1000*dh, h1=q1/1000*dh; // kJ/min
+  G0=V*c0; Gt=V*ct; rate=q1;
+  $('vol').textContent=V.toFixed(2)+' L';
+  $('h0').textContent=h0.toFixed(2)+' kJ/min';
+  $('h1').textContent=h1.toFixed(2)+' kJ/min';
+  $('dhh').textContent=(h1-h0).toFixed(2)+' kJ/min';
+  let msg='';
+  if(!(q1>0)||!(W>0)) msg='Uptake and weight must be positive.';
+  else if(c0<=ct) msg='Initial glucose is already at or below the target.';
+  $('err').textContent=msg;
+  if(msg){tTarget=0;$('tt').textContent='n/a';$('rm').textContent='n/a';tEnd=10;Ymax=Math.max(G0,1);}
+  else{
+    tTarget=(G0-Gt)/q1;
+    $('tt').textContent=tTarget.toFixed(2)+' min';
+    $('rm').textContent=(G0-Gt).toFixed(1)+' mmol';
+    tEnd=Math.min(G0/q1,tTarget*1.6);Ymax=G0*1.05;
+  }
+  update();
+}
+function G(t){return Math.max(G0-rate*t,0)}
+function update(){
+  const t=$('ts').value/1000*tEnd, g=G(t), V=nadler();
+  const top=Ymax;
+  $('fill').style.height=(g/top*100)+'%';
+  $('tl').style.bottom=(Gt/top*100)+'%';
+  $('live').textContent=`t = ${t.toFixed(2)} min · G = ${g.toFixed(1)} mmol · C = ${(g/V).toFixed(2)} mmol/L`;
+  draw(t);
+}
+function draw(t){
+  const cv=$('cv'),dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  cv.width=w*dpr;cv.height=h*dpr;
+  const x=cv.getContext('2d');x.scale(dpr,dpr);
+  const cs=getComputedStyle(document.documentElement);
+  const tx=cs.getPropertyValue('--tx'),mut=cs.getPropertyValue('--mut'),bd=cs.getPropertyValue('--bd'),ac=cs.getPropertyValue('--ac'),ac2=cs.getPropertyValue('--ac2');
+  const L=48,R=12,T=14,B=36,pw=w-L-R,ph=h-T-B;
+  const X=v=>L+v/tEnd*pw,Y=v=>T+ph-(v/Ymax)*ph;
+  x.font='12px system-ui';x.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const v=Ymax*i/4;x.strokeStyle=bd;x.beginPath();x.moveTo(L,Y(v));x.lineTo(w-R,Y(v));x.stroke();
+    x.fillStyle=mut;x.textAlign='right';x.fillText(v.toFixed(0),L-6,Y(v)+4);
+  }
+  x.textAlign='center';
+  for(let i=0;i<=5;i++){const v=tEnd*i/5;x.fillStyle=mut;x.fillText(v.toFixed(1),X(v),h-18)}
+  x.fillText('Time (min)',L+pw/2,h-3);
+  x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.fillText('Glucose in blood (mmol)',0,0);x.restore();
+  x.strokeStyle=ac2;x.setLineDash([5,4]);x.beginPath();x.moveTo(L,Y(Gt));x.lineTo(w-R,Y(Gt));x.stroke();x.setLineDash([]);
+  x.fillStyle=ac2;x.textAlign='left';x.fillText('target',L+4,Y(Gt)-5);
+  x.strokeStyle=ac;x.lineWidth=2.5;x.beginPath();
+  for(let i=0;i<=120;i++){const tt=tEnd*i/120;i?x.lineTo(X(tt),Y(G(tt))):x.moveTo(X(tt),Y(G(tt)))}
+  x.stroke();
+  if(tTarget>0&&tTarget<=tEnd){x.fillStyle=ac2;x.beginPath();x.arc(X(tTarget),Y(Gt),5,0,7);x.fill();
+    x.textAlign='left';x.fillStyle=tx;x.fillText('t = '+tTarget.toFixed(2)+' min',Math.min(X(tTarget)+8,w-90),Y(Gt)-10)}
+  x.fillStyle=tx;x.beginPath();x.arc(X(t),Y(G(t)),5,0,7);x.fill();
+}
+function step(ts0,s0){
+  raf=requestAnimationFrame(now=>{
+    const p=Math.min((now-ts0)/6000+s0,1);$('ts').value=p*1000;update();
+    if(p<1)step(ts0,s0);else{raf=null;$('play').textContent='Play'}
+  });
+}
+$('play').onclick=()=>{
+  if(raf){cancelAnimationFrame(raf);raf=null;$('play').textContent='Play';return}
+  let s=$('ts').value/1000;if(s>=1){s=0;$('ts').value=0}
+  $('play').textContent='Pause';step(performance.now(),s);
+};
+$('rst').onclick=()=>{if(raf){cancelAnimationFrame(raf);raf=null}$('play').textContent='Play';$('ts').value=0;update()};
+$('ts').oninput=update;
+document.querySelectorAll('.card input[type=number]').forEach(e=>e.oninput=calc);
+$('m').onclick=()=>{male=true;$('m').classList.add('on');$('f').classList.remove('on');calc()};
+$('f').onclick=()=>{male=false;$('f').classList.add('on');$('m').classList.remove('on');calc()};
+addEventListener('resize',update);
+calc();
+</script>
+</body>
+</html>
